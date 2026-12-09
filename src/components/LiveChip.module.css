@@ -19,3 +19,27 @@
   width: 100%;
   height: 100%;
 }
+
+/* Dark tone (Home hero): about 480px wide, shrinking evenly on narrow screens. */
+.dark {
+  flex: none;
+  width: 480px;
+  max-width: 100%;
+}
+.dark .stage {
+  position: relative;
+  background: transparent;
+}
+/* Wires, dot grid and bits fade toward the edges so the chip blends into the photo. */
+.dark .canvas {
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 55%, transparent 80%);
+  mask-image: radial-gradient(ellipse at center, #000 55%, transparent 80%);
+}
+/* Ticker tags sit on top, outside the fade; clicks pass through to the chip. */
+.tags {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

@@ -5,9 +5,9 @@ import Section, { SectionLabel, numberSections } from "@/components/Section";
 import StageCards from "@/components/StageCards";
 import LiveChip from "@/components/LiveChip";
 import HomeJoin from "@/components/HomeJoin";
-import MetMark from "@/components/MetMark";
 import { site } from "@/data/site";
 import hero from "../../public/hero-law-quad.jpg";
+import group from "../../public/met-group.jpg";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -27,7 +27,7 @@ export default function Home() {
           <div className={styles.heroShade} />
         </div>
         <div className={styles.heroInner}>
-          <MetMark width={176} height={144} label="MET logo" />
+          <LiveChip tone="dark" />
           <h1>{site.name}</h1>
           <p>{site.tagline}</p>
         </div>
@@ -53,7 +53,12 @@ export default function Home() {
               custom AI models, or alternative data, we build our own solutions to hard market problems.
             </p>
           </div>
-          <LiveChip />
+          <Image
+            src={group}
+            alt="Michigan Electronic Trading members"
+            sizes="(min-width: 640px) 560px, 100vw"
+            className={styles.aboutPhoto}
+          />
         </div>
       </Section>
 

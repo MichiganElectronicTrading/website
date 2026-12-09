@@ -1,6 +1,6 @@
 .hero {
   position: relative;
-  height: 680px;
+  height: 720px;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -23,12 +23,16 @@
 }
 .heroInner {
   position: relative;
-  padding: 40px 48px;
+  /* Extra room at the bottom keeps the subtitle clear of the scroll arrow. */
+  padding: 16px 48px 88px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 20px;
   text-align: center;
+  /* Sized by the screen, not its content, so the chip can shrink with it. */
+  width: calc(100% - 48px);
+  box-sizing: border-box;
   max-width: 1160px;
   margin: 0 24px;
 }
@@ -61,7 +65,7 @@
   font-size: 18px;
 }
 
-/* Intro: background, then logo dropping in, then title and subtitle rising in with the arrow. */
+/* Intro: background, then the chip M dropping in, then title and subtitle rising in with the arrow. */
 @keyframes heroFade {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -122,6 +126,16 @@
   line-height: 1.6;
 }
 .nowrap { white-space: nowrap; }
+/* Group photo in the About column, whole at 3:2. Stacks under the text on phones. */
+.aboutPhoto {
+  flex: 0 0 560px;
+  width: 560px;
+  max-width: 100%;
+  height: auto;
+  display: block;
+  box-sizing: border-box;
+  border: 1.5px solid var(--ink);
+}
 
 .desksIntro {
   display: flex;

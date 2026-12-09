@@ -1,18 +1,26 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { createChipScene } from "./liveChipScene";
+import { createChipScene, type ChipTone } from "./liveChipScene";
 import { subscribeQuotes } from "./quotesFeed";
 import styles from "./LiveChip.module.css";
 
 /*
- * Animated chip illustration for Home's About section. The canvas is
- * decorative. Under reduced motion it draws one still frame.
+ * Animated chip illustration. The canvas is decorative. Under reduced motion
+ * it draws one still frame.
+ *
+ * tone="light" (default) is the cream boxed version. tone="dark" is for a dark
+ * photo: no background, white ink, and the wires, dot grid and bits fade out
+ * toward the edges. Its ticker tags draw on a second canvas outside that fade.
  */
 
-export default function LiveChip() {
+type Props = { tone?: ChipTone };
+
+export default function LiveChip({ tone = "light" }: Props) {
+  const dark = tone === "dark";
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const tagCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -21,7 +29,7 @@ export default function LiveChip() {
     const mono =
       getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim() ||
       "ui-monospace, Menlo, monospace";
-    const scene = createChipScene(cv, mono);
+    const scene = createChipScene(cv, mono, { tone, tagCanvas: tagCanvasRef.current });
     if (!scene) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -110,12 +118,13 @@ export default function LiveChip() {
       cv.removeEventListener("pointercancel", onLeave);
       cv.removeEventListener("pointerup", onUp);
     };
-  }, []);
+  }, [tone]);
 
   return (
-    <div className={styles.wrap} data-reveal="off">
+    <div className={`${styles.wrap} ${dark ? styles.dark : ""}`} data-reveal="off">
       <div ref={stageRef} className={styles.stage}>
         <canvas ref={canvasRef} aria-hidden="true" className={styles.canvas} />
+        {dark && <canvas ref={tagCanvasRef} aria-hidden="true" className={styles.tags} />}
       </div>
     </div>
   );

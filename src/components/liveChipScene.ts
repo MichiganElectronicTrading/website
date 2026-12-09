@@ -19,7 +19,7 @@ import {
 import { CHIP_TICKERS, CURSOR_TICKERS, type Quote } from "@/data/quotes";
 
 /*
- * Canvas drawing and animation for Home's About chip, ported from
+ * Canvas drawing and animation for Home's chip, ported from
  * design/reference/met-live-chip.html. The scene works in a fixed 560×440
  * space and is scaled to the canvas size. Browser-only: call from an effect.
  */
@@ -28,6 +28,77 @@ export const W = 560;
 export const H = 440;
 
 const C = { cream: "#F4EFE4", navy: "#0B1B33", gold: "#D9A21B", goldInk: "#B8860B", goldHi: "#F6C453" };
+
+/** "light" is the original cream look; "dark" sits on a dark photo (Home hero). */
+export type ChipTone = "light" | "dark";
+
+type Palette = {
+  /** Background fill, or null to leave the canvas clear (dark: the photo shows through). */
+  bg: string | null;
+  dotRgb: string;
+  dotAlpha: number;
+  /** Wires, pads and the unplugged wire end, before heat turns them gold. */
+  ink: string;
+  wireAlpha: (heat: number) => number;
+  /** Inside of the hollow wire-end pads. */
+  padFill: string;
+  /** Small gold text and marks: gold bits, up arrows, packets, unplug sparks. */
+  goldText: string;
+  /** Dashed ring around the cursor, "r,g,b". */
+  ringRgb: string;
+  /** Packets on a hot wire or a sprout. */
+  packetHot: string;
+  /** The M's body, and the colour it leans to while the cursor is near. */
+  mBody: string;
+  mGlow: string;
+  tag: {
+    fill: string;
+    flashUp: string;
+    flashDown: string;
+    up: string;
+    down: string;
+    /** Border when not lit; null uses the text colour. */
+    border: string | null;
+  };
+};
+
+const PALETTES: Record<ChipTone, Palette> = {
+  light: {
+    bg: C.cream,
+    dotRgb: "11,27,51",
+    dotAlpha: 0.1,
+    ink: "#0B1B33",
+    wireAlpha: (h) => 0.8 + 0.2 * h,
+    padFill: C.cream,
+    goldText: C.goldInk,
+    ringRgb: "192,143,18",
+    packetHot: C.navy,
+    mBody: "#0B1B33",
+    mGlow: "#1E4F94",
+    tag: { fill: C.cream, flashUp: "#FBF0D2", flashDown: "#E4E8EF", up: C.goldInk, down: C.navy, border: null },
+  },
+  dark: {
+    bg: null,
+    dotRgb: "255,255,255",
+    dotAlpha: 0.15,
+    ink: "#FFFFFF",
+    wireAlpha: (h) => 0.55 + 0.45 * h,
+    padFill: C.navy,
+    goldText: "#F2C14E",
+    ringRgb: "242,193,78",
+    packetHot: "#FFFFFF",
+    mBody: "#FFFFFF",
+    mGlow: "#DCE8FB",
+    tag: {
+      fill: "rgba(11,27,51,.78)",
+      flashUp: "rgba(64,52,22,.85)",
+      flashDown: "rgba(34,52,84,.85)",
+      up: "#F2C14E",
+      down: "#FFFFFF",
+      border: "rgba(255,255,255,.45)",
+    },
+  },
+};
 
 type Packet = { s: number; dir: number };
 type NodeKind = PadKind;
@@ -97,9 +168,18 @@ export type ChipScene = {
   pointerUp(e: PointerEvent): void;
 };
 
-export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): ChipScene | null {
+export type ChipSceneOptions = {
+  tone?: ChipTone;
+  /** Optional canvas over `cv` for the ticker tags, so a mask on `cv` leaves them sharp. */
+  tagCanvas?: HTMLCanvasElement | null;
+};
+
+export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts: ChipSceneOptions = {}): ChipScene | null {
   const ctx = cv.getContext("2d");
   if (!ctx) return null;
+  const tagCv = opts.tagCanvas ?? null;
+  const tagCtx = tagCv?.getContext("2d") ?? null;
+  const P = PALETTES[opts.tone ?? "light"];
   const MONO = monoFamily;
   const LOGO_M = new Path2D(M_PATH);
   const LOGO_P = new Path2D(PINS_PATH);
@@ -441,10 +521,12 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): Chip
 
   function draw(t: number) {
     c.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
-    c.fillStyle = C.cream;
-    c.fillRect(0, 0, W, H);
+    if (P.bg) {
+      c.fillStyle = P.bg;
+      c.fillRect(0, 0, W, H);
+    } else c.clearRect(0, 0, W, H);
 
-    drawDotGrid(c, W, H, "11,27,51", 0.1);
+    drawDotGrid(c, W, H, P.dotRgb, P.dotAlpha);
 
     if (ptr.p > 0.01) {
       const g = c.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, 130);
@@ -457,7 +539,7 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): Chip
       c.save();
       c.setLineDash([3, 5]);
       c.lineDashOffset = -t * 18;
-      c.strokeStyle = "rgba(192,143,18," + (0.5 * ptr.p).toFixed(3) + ")";
+      c.strokeStyle = "rgba(" + P.ringRgb + "," + (0.5 * ptr.p).toFixed(3) + ")";
       c.lineWidth = 1.2;
       c.beginPath();
       c.arc(ptr.x, ptr.y, 64, 0, Math.PI * 2);
@@ -475,20 +557,20 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): Chip
         grow = Math.min(1, w.born! / 0.3);
         fade = clamp((w.life! - w.born!) / 0.5, 0, 1);
       }
-      c.globalAlpha = (isSprout ? 1 : 0.8 + 0.2 * w.heat) * fade;
-      c.strokeStyle = isSprout ? C.gold : mix("#0B1B33", "#D9A21B", w.heat);
+      c.globalAlpha = (isSprout ? 1 : P.wireAlpha(w.heat)) * fade;
+      c.strokeStyle = isSprout ? C.gold : mix(P.ink, "#D9A21B", w.heat);
       c.lineWidth = isSprout ? 1.8 : 1.6 + w.heat * 1.2;
       drawPolyline(w, (w.len - (w.gap || 0)) * grow);
       if (w.pin && w.gap > 0.5) {
         const e = pointAt(w, w.len - w.gap);
-        c.fillStyle = C.navy;
+        c.fillStyle = P.ink;
         roundRect(e.x - 5.5, e.y - 5.5, 11, 11, 2);
         c.fill();
         const pinX = w.pin.side === "L" ? 172.5 : 387.5;
         const midX = (e.x + pinX) / 2,
           y = e.y;
         if (w.state === "off" || w.state === "unplug") {
-          c.strokeStyle = C.goldInk;
+          c.strokeStyle = P.goldText;
           c.lineWidth = 1.4;
           c.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(t * 22 + w.len));
           c.beginPath();
@@ -506,13 +588,13 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): Chip
       c.globalAlpha = fade;
       for (const p of w.packets) {
         const q = pointAt(w, p.s);
-        chevron(q.x, q.y, q.a + (p.dir < 0 ? Math.PI : 0), 4.5 + w.heat * 1.5, w.heat > 0.5 || isSprout ? C.navy : C.goldInk);
+        chevron(q.x, q.y, q.a + (p.dir < 0 ? Math.PI : 0), 4.5 + w.heat * 1.5, w.heat > 0.5 || isSprout ? P.packetHot : P.goldText);
       }
       c.globalAlpha = 1;
-      if (w.node) node(w.node, w.pts[0][0], w.pts[0][1], mix("#0B1B33", "#D9A21B", w.heat), C.cream);
+      if (w.node) node(w.node, w.pts[0][0], w.pts[0][1], mix(P.ink, "#D9A21B", w.heat), P.padFill);
       if (w.endNode && !isSprout) {
         const e = w.pts[w.pts.length - 1];
-        node(w.endNode, e[0], e[1], mix("#0B1B33", "#D9A21B", w.heat), C.cream);
+        node(w.endNode, e[0], e[1], mix(P.ink, "#D9A21B", w.heat), P.padFill);
       }
     }
 
@@ -533,7 +615,7 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): Chip
       c.shadowColor = "rgba(58,128,230," + (0.5 * mGlow).toFixed(3) + ")";
       c.shadowBlur = 20 * mGlow * dpr * scale;
     }
-    c.fillStyle = mix("#0B1B33", "#1E4F94", mGlow * 0.35);
+    c.fillStyle = mix(P.mBody, P.mGlow, mGlow * 0.35);
     c.fill(LOGO_M, "evenodd");
     c.shadowBlur = 0;
     c.shadowColor = "rgba(0,0,0,0)";
@@ -559,13 +641,19 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): Chip
       let a = p.ambient ? p.base + (0.92 - p.base) * prox : p.base;
       if (!p.ambient) a *= Math.min(1, p.age / 0.25, Math.max(0, (p.life - p.age) / 0.5));
       const gold = p.gold || (p.ambient && p.kind === "bit" && prox > 0.55 && p.ph > 3.6);
-      const color = p.kind === "arrow" ? (isUpGlyph(p.ch) ? C.goldInk : C.navy) : gold ? C.goldInk : C.navy;
+      const color = p.kind === "arrow" ? (isUpGlyph(p.ch) ? P.goldText : P.ink) : gold ? P.goldText : P.ink;
       const bounce = (tt: number) => -Math.abs(Math.sin(tt * p.bw + p.ph)) * p.amp;
       if (p.ghost) drawGlyph(c, p.ch, p.x, p.y + bounce(t - 0.14), p.size, color, a * 0.22, MONO);
       drawGlyph(c, p.ch, p.x, p.y + bounce(t), p.size, color, a, MONO);
     }
     c.globalAlpha = 1;
 
+    // Tags go on their own canvas when there is one, so they stay out of any mask on this one.
+    const tc = tagCtx ?? c;
+    if (tagCtx) {
+      tagCtx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+      tagCtx.clearRect(0, 0, W, H);
+    }
     for (const k of allTickers()) {
       const label = tickLabel(k);
       const up = isUp(k);
@@ -573,15 +661,15 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): Chip
       const x = k.ax + Math.sin(t * 0.6 + k.ph) * 4;
       const by = -Math.abs(Math.sin(t * k.bw + k.ph)) * 4;
       const y = k.ay + by;
-      const { w } = measureTag(c, label, closed, MONO);
+      const { w } = measureTag(tc, label, closed, MONO);
       const d = Math.hypot(x + w / 2 - ptr.x, y + TAG_HEIGHT / 2 - ptr.y);
       const hot = clamp(1 - d / 150, 0, 1) * ptr.p;
-      const color = up ? C.goldInk : C.navy;
+      const color = up ? P.tag.up : P.tag.down;
       const base = (k.life === Infinity ? 0.62 + 0.38 * hot : 1) * k.alpha;
       // Outside market hours the chip keeps the last price and day change, tagged "close".
-      drawTag(c, x, y, label, closed, MONO, {
-        fill: k.flash > 0 ? (up ? "#FBF0D2" : "#E4E8EF") : C.cream,
-        stroke: hot > 0.3 || k.life !== Infinity ? C.gold : color,
+      drawTag(tc, x, y, label, closed, MONO, {
+        fill: k.flash > 0 ? (up ? P.tag.flashUp : P.tag.flashDown) : P.tag.fill,
+        stroke: hot > 0.3 || k.life !== Infinity ? C.gold : (P.tag.border ?? color),
         lineWidth: hot > 0.3 ? 1.5 : 1,
         text: color,
         alpha: base,
@@ -589,6 +677,7 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): Chip
       });
     }
     c.globalAlpha = 1;
+    tc.globalAlpha = 1;
   }
 
   return {
@@ -598,6 +687,10 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string): Chip
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       cv.width = Math.round(r.width * dpr);
       cv.height = Math.round(r.height * dpr);
+      if (tagCv) {
+        tagCv.width = cv.width;
+        tagCv.height = cv.height;
+      }
       scale = r.width / W;
     },
     step(dt) {
