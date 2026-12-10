@@ -21,9 +21,7 @@ export const FUTURES_PROXY = {
   RTY: "IWM",
   GC: "GLD",
   YM: "DIA",
-  ZB: "TLT",
   SI: "SLV",
-  NG: "UNG",
 } as const;
 
 type ChipKind = "price" | "pct";
@@ -40,23 +38,20 @@ export const CHIP_TICKERS: { symbol: string; kind: ChipKind; ax: number; ay: num
 ];
 
 /**
- * More fixed chips for the dark chip in the Home hero, which runs the full width of the
- * screen. Same 560×440 chip space, out past its sides (negative x is left of the chip).
- * Chips that don't fit fully on screen are hidden, so narrow screens show fewer.
+ * The fixed chips on the dark chip in the Home hero, which runs the full width of the
+ * screen. Same 560×440 chip space: four around the M, four out past its sides (negative x
+ * is left of the chip). Chips that don't fit fully on screen are hidden, so narrow screens
+ * show fewer.
  */
-export const WIDE_CHIP_TICKERS: { symbol: string; kind: ChipKind; ax: number; ay: number }[] = [
-  { symbol: "AMZN", kind: "price", ax: -170, ay: 28 },
-  { symbol: FUTURES_PROXY.YM, kind: "pct", ax: -320, ay: 150 },
-  { symbol: "JPM", kind: "price", ax: -140, ay: 300 },
-  { symbol: FUTURES_PROXY.ZB, kind: "pct", ax: -400, ay: 392 },
-  { symbol: FUTURES_PROXY.SI, kind: "price", ax: -560, ay: 70 },
-  { symbol: "GS", kind: "pct", ax: -760, ay: 300 },
-  { symbol: "AVGO", kind: "pct", ax: 590, ay: 36 },
-  { symbol: FUTURES_PROXY.NG, kind: "price", ax: 640, ay: 296 },
-  { symbol: "NFLX", kind: "pct", ax: 790, ay: 162 },
-  { symbol: "HOOD", kind: "price", ax: 860, ay: 396 },
-  { symbol: "XOM", kind: "pct", ax: 1000, ay: 70 },
-  { symbol: "COIN", kind: "price", ax: 1120, ay: 300 },
+export const HERO_CHIP_TICKERS: { symbol: string; kind: ChipKind; ax: number; ay: number }[] = [
+  { symbol: FUTURES_PROXY.ES, kind: "price", ax: 22, ay: 22 },
+  { symbol: "AAPL", kind: "price", ax: 422, ay: 238 },
+  { symbol: FUTURES_PROXY.CL, kind: "price", ax: 198, ay: 324 },
+  { symbol: "BTC", kind: "pct", ax: 430, ay: 396 },
+  { symbol: FUTURES_PROXY.YM, kind: "pct", ax: -300, ay: 300 },
+  { symbol: FUTURES_PROXY.SI, kind: "price", ax: -540, ay: 110 },
+  { symbol: "NFLX", kind: "pct", ax: 790, ay: 150 },
+  { symbol: "COIN", kind: "price", ax: 1060, ay: 330 },
 ];
 
 /** Symbols for the short-lived chips that appear near the cursor. */
@@ -67,6 +62,6 @@ export const CRYPTO_SYMBOLS = ["BTC"];
 
 export const STOCK_SYMBOLS = Array.from(
   new Set(
-    [...CHIP_TICKERS, ...WIDE_CHIP_TICKERS].map((t) => t.symbol).concat(CURSOR_TICKERS).filter((s) => !CRYPTO_SYMBOLS.includes(s)),
+    [...CHIP_TICKERS, ...HERO_CHIP_TICKERS].map((t) => t.symbol).concat(CURSOR_TICKERS).filter((s) => !CRYPTO_SYMBOLS.includes(s)),
   ),
 );

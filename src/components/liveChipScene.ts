@@ -17,7 +17,7 @@ import {
   type PadKind,
   type Pt,
 } from "./chipParts";
-import { CHIP_TICKERS, CURSOR_TICKERS, WIDE_CHIP_TICKERS, type Quote } from "@/data/quotes";
+import { CHIP_TICKERS, CURSOR_TICKERS, HERO_CHIP_TICKERS, type Quote } from "@/data/quotes";
 
 /*
  * Canvas drawing and animation for Home's chip, ported from
@@ -40,7 +40,7 @@ const WIDE_W = 4080;
 const WIDE_EXT = 200;
 /** Intro: seconds for the M to drop in, then for the rest to grow out from it. */
 const DROP = 0.7;
-const GROW = 1.8;
+const GROW = 2.6;
 
 const C = { cream: "#F4EFE4", navy: "#0B1B33", gold: "#D9A21B", goldInk: "#B8860B", goldHi: "#F6C453" };
 
@@ -467,8 +467,8 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
   }
   const tickLabel = (t: Ticker) => tagLabel(t.sym, t.kind, t.price, t.changePct);
   let quotes = new Map<string, Quote>();
-  /** Fixed chips in world space. The wide band adds more out to the sides. */
-  const slots = (wide ? [...CHIP_TICKERS, ...WIDE_CHIP_TICKERS] : CHIP_TICKERS).map((t) => ({ ...t, ax: t.ax + OX }));
+  /** Fixed chips in world space. The wide band has its own set, some out to the sides. */
+  const slots = (wide ? HERO_CHIP_TICKERS : CHIP_TICKERS).map((t) => ({ ...t, ax: t.ax + OX }));
   /** One per slot; empty when that symbol has no quote. */
   const fixed: (Ticker | null)[] = slots.map(() => null);
   let cursorTickers: Ticker[] = [];
@@ -506,7 +506,8 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
   let tickClock = 0;
   function addCursorTicker() {
     if (cursorTickers.length >= 3) return;
-    const pool = CURSOR_TICKERS.filter((s) => quotes.has(s));
+    // Never the same symbol twice at once.
+    const pool = CURSOR_TICKERS.filter((s) => quotes.has(s) && !cursorTickers.some((t) => t.sym === s));
     if (pool.length === 0) return;
     for (let i = 0; i < 8; i++) {
       const x = ptr.x + rand(-120, 60),
