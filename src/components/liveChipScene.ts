@@ -246,6 +246,26 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
     return "rgb(" + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",") + ")";
   };
   const inLogo = (x: number, y: number) => x > 160 + OX && x < 400 + OX && y > 134 && y < 306;
+  /** Fixed chips in world space. The wide band has its own set, some out to the sides. */
+  const slots = (wide ? HERO_CHIP_TICKERS : CHIP_TICKERS).map((t) => ({ ...t, ax: t.ax + OX }));
+  /**
+   * The room each fixed chip can take up: its widest label, its sway and bob, and the outline
+   * under it. Chips are see-through, so traces, pads, bits and sprouts keep out of it.
+   */
+  const TAG_ROOM = 150;
+  const tagBoxes = slots.map(({ ax, ay }) => [ax - 10, ay - 10, ax + TAG_ROOM, ay + TAG_HEIGHT + 14]);
+  const inTag = (x: number, y: number, pad = 0) =>
+    tagBoxes.some(([x0, y0, x1, y1]) => x > x0 - pad && x < x1 + pad && y > y0 - pad && y < y1 + pad);
+  /** Whether a path of level and upright runs, with the pads at its ends, passes through a chip's room. */
+  const crossesTag = (pts: Pt[]) =>
+    pts.slice(1).some(([x, y], i) => {
+      const [px, py] = pts[i];
+      const a0 = Math.min(x, px) - 8,
+        a1 = Math.max(x, px) + 8,
+        b0 = Math.min(y, py) - 8,
+        b1 = Math.max(y, py) + 8;
+      return tagBoxes.some(([x0, y0, x1, y1]) => a0 < x1 && a1 > x0 && b0 < y1 && b1 > y0);
+    });
   /** Distance from the M's box, 0 inside it. The intro grows out from here. */
   const distToM = (x: number, y: number) =>
     Math.hypot(Math.max(OX + 160 - x, 0, x - OX - 400), Math.max(134 - y, 0, y - 306));
@@ -331,7 +351,7 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
   /**
    * Circuit traces on both sides of the chip, in columns working outward from it. In a
    * column no two traces share rows, so they never cross. The column next to the chip also
-   * keeps clear of the chip wires that run out into it.
+   * keeps clear of the chip wires that run out into it, and none runs under a ticker chip.
    */
   function addSideTraces() {
     const COL = 280;
@@ -351,7 +371,6 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
             hi = Math.max(y, y + jog);
           if (spans.some(([a, b]) => lo <= b + 24 && hi >= a - 24)) continue;
           if (k === 0 && avoid.some((v) => v >= lo - 24 && v <= hi + 24)) continue;
-          spans.push([lo, hi]);
           const a = snap(rand(cx0 + 16, cx0 + 110));
           const b = snap(rand(a + 64, cx1 - 64));
           const e = snap(rand(b + 32, cx1 - 16));
@@ -368,6 +387,8 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
               ];
           // Flip half of them within the column so they don't all run the same way.
           if (Math.random() < 0.5) pts = pts.map(([x, py]) => [cx0 + cx1 - x, py]);
+          if (crossesTag(pts)) continue;
+          spans.push([lo, hi]);
           wires.push(
             mkWire(pts, {
               node: Math.random() < 0.5 ? "circle" : "square",
@@ -390,16 +411,13 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
       const hx = x + (Math.random() < 0.5 ? -1 : 1) * snap(rand(18, 48));
       const vy = y + (Math.random() < 0.5 ? -1 : 1) * snap(rand(16, 40));
       if (inLogo(hx, y) || inLogo(hx, vy)) continue;
-      sprouts.push(
-        mkWire(
-          [
-            [x, y],
-            [hx, y],
-            [hx, vy],
-          ],
-          { born: 0, life: rand(1.1, 1.8), endNode: Math.random() < 0.5 ? "circle" : "square" },
-        ),
-      );
+      const pts: Pt[] = [
+        [x, y],
+        [hx, y],
+        [hx, vy],
+      ];
+      if (crossesTag(pts)) continue;
+      sprouts.push(mkWire(pts, { born: 0, life: rand(1.1, 1.8), endNode: Math.random() < 0.5 ? "circle" : "square" }));
       return;
     }
   }
@@ -412,7 +430,7 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
     for (let i = 0; i < 20; i++) {
       const x = rand(8, WW - 20),
         y = rand(10, H - 20);
-      if (!inLogo(x + 6, y + 6)) return [x, y];
+      if (!inLogo(x + 6, y + 6) && !inTag(x + 6, y + 6, 8)) return [x, y];
     }
     return [20, 20];
   }
@@ -467,8 +485,6 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
   }
   const tickLabel = (t: Ticker) => tagLabel(t.sym, t.kind, t.price, t.changePct);
   let quotes = new Map<string, Quote>();
-  /** Fixed chips in world space. The wide band has its own set, some out to the sides. */
-  const slots = (wide ? HERO_CHIP_TICKERS : CHIP_TICKERS).map((t) => ({ ...t, ax: t.ax + OX }));
   /** One per slot; empty when that symbol has no quote. */
   const fixed: (Ticker | null)[] = slots.map(() => null);
   let cursorTickers: Ticker[] = [];
@@ -609,7 +625,7 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
         r = rand(18, 110);
       const x = ptr.x + Math.cos(a) * r,
         y = ptr.y + Math.sin(a) * r;
-      if (x > viewX0 + 4 && x < viewX1 - 16 && y > 4 && y < H - 18 && !inLogo(x + 6, y + 6)) {
+      if (x > viewX0 + 4 && x < viewX1 - 16 && y > 4 && y < H - 18 && !inLogo(x + 6, y + 6) && !inTag(x + 6, y + 6, 8)) {
         const p = mkPart(Math.random() < 0.72 ? "bit" : "arrow", false, x, y);
         p.vx = Math.cos(a) * rand(8, 26);
         p.vy = Math.sin(a) * rand(8, 26);
@@ -627,13 +643,13 @@ export function createChipScene(cv: HTMLCanvasElement, monoFamily: string, opts:
         if (p.x > WW + 10) p.x = -6;
         if (p.y < -10) p.y = H;
         if (p.y > H + 10) p.y = -6;
-        if (inLogo(p.x + 6, p.y + 6)) {
+        if (inLogo(p.x + 6, p.y + 6) || inTag(p.x + 6, p.y + 6, 8)) {
           p.vx = -p.vx;
           p.vy = -p.vy;
           p.x += p.vx * dt * 3;
           p.y += p.vy * dt * 3;
         }
-      } else if (p.age > p.life || inLogo(p.x + 6, p.y + 6)) {
+      } else if (p.age > p.life || inLogo(p.x + 6, p.y + 6) || inTag(p.x + 6, p.y + 6, 8)) {
         parts.splice(i, 1);
       }
     }
