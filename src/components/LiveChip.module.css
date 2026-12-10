@@ -20,26 +20,43 @@
   height: 100%;
 }
 
-/* Dark tone (Home hero): about 480px wide, shrinking evenly on narrow screens. */
+/*
+ * Dark tone (Home hero): the chip is about 480px wide, shrinking evenly on narrow screens.
+ * Its canvases run the full width of the screen at the chip's height, centred on it, so
+ * the traces, bits and tickers spread across the photo. The hero clips the overflow.
+ */
 .dark {
   flex: none;
   width: 480px;
   max-width: 100%;
+  /* Changes nothing on screen. It starts with the hero's other intro animations, and
+     LiveChip reads its time to line up the intro the canvas draws. */
+  animation: introClock 4s linear both;
+}
+@keyframes introClock {
+  to {
+    --intro-clock: 1;
+  }
 }
 .dark .stage {
   position: relative;
   background: transparent;
 }
-/* Wires, dot grid and bits fade toward the edges so the chip blends into the photo. */
+.dark .canvas,
+.tags {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  height: 100%;
+  transform: translateX(-50%);
+}
+/* Wires, dot grid and bits fade toward the edges so they blend into the photo. */
 .dark .canvas {
   -webkit-mask-image: radial-gradient(ellipse at center, #000 55%, transparent 80%);
   mask-image: radial-gradient(ellipse at center, #000 55%, transparent 80%);
 }
-/* Ticker tags sit on top, outside the fade; clicks pass through to the chip. */
+/* Ticker tags sit on top, outside the fade; the pointer passes through to the chip. */
 .tags {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
 }

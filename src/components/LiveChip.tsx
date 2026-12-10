@@ -10,14 +10,21 @@ import styles from "./LiveChip.module.css";
  * it draws one still frame.
  *
  * tone="light" (default) is the cream boxed version. tone="dark" is for a dark
- * photo: no background, white ink, and the wires, dot grid and bits fade out
- * toward the edges. Its ticker tags draw on a second canvas outside that fade.
+ * photo: no background, white ink, and the scene runs the full width of the
+ * screen with more traces, bits and tickers out to the sides. The wires, dot
+ * grid and bits fade out toward the edges. Its ticker tags draw on a second
+ * canvas outside that fade. It draws its own intro: the M drops in, then the
+ * rest grows out from it.
  */
 
 type Props = { tone?: ChipTone };
 
+/** Seconds into the hero's intro (after the photo) when the dark chip's M drops in. */
+const INTRO_AT = 0.7;
+
 export default function LiveChip({ tone = "light" }: Props) {
   const dark = tone === "dark";
+  const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tagCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -29,7 +36,15 @@ export default function LiveChip({ tone = "light" }: Props) {
     const mono =
       getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim() ||
       "ui-monospace, Menlo, monospace";
-    const scene = createChipScene(cv, mono, { tone, tagCanvas: tagCanvasRef.current });
+    // The wrapper's CSS clock animation starts with the hero's other intro animations, so
+    // its time says how far into the intro the page already is when this runs.
+    let intro: { delay: number } | undefined;
+    if (dark) {
+      const clock = wrapRef.current?.getAnimations?.()[0];
+      const pageT = typeof clock?.currentTime === "number" ? clock.currentTime / 1000 : 0;
+      intro = { delay: Math.max(0, INTRO_AT - pageT) };
+    }
+    const scene = createChipScene(cv, mono, { tone, tagCanvas: tagCanvasRef.current, intro });
     if (!scene) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -121,7 +136,7 @@ export default function LiveChip({ tone = "light" }: Props) {
   }, [tone]);
 
   return (
-    <div className={`${styles.wrap} ${dark ? styles.dark : ""}`} data-reveal="off">
+    <div ref={wrapRef} className={`${styles.wrap} ${dark ? styles.dark : ""}`} data-reveal="off">
       <div ref={stageRef} className={styles.stage}>
         <canvas ref={canvasRef} aria-hidden="true" className={styles.canvas} />
         {dark && <canvas ref={tagCanvasRef} aria-hidden="true" className={styles.tags} />}

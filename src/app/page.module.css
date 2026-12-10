@@ -65,14 +65,13 @@
   font-size: 18px;
 }
 
-/* Intro: background, then the chip M dropping in, then title and subtitle rising in with the arrow. */
+/*
+ * Intro: background, then the chip M dropping in (at 0.7s, drawn by LiveChip, which then grows
+ * the rest of the chip out from the M), then title and subtitle rising in with the arrow.
+ */
 @keyframes heroFade {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-@keyframes heroDrop {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: none; }
 }
 @keyframes heroRise {
   from { opacity: 0; transform: translateY(10px); }
@@ -80,9 +79,6 @@
 }
 .heroBg {
   animation: heroFade 0.9s ease-out 0s both;
-}
-.heroInner > :first-child {
-  animation: heroDrop 0.7s ease-out 0.7s both;
 }
 .heroInner h1,
 .heroInner p {
@@ -93,7 +89,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .heroBg,
-  .heroInner > :first-child,
   .heroInner h1,
   .heroInner p,
   .scroll {
